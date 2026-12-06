@@ -29,7 +29,7 @@ import numpy as np
 import pandas as pd
 
 HORIZONS = (1, 3, 5, 10)  # trading days forward
-DEFAULT_TICKERS_FILE = Path(__file__).with_name("tickers.txt")
+DEFAULT_TICKERS_FILE = Path(__file__).resolve().parent.parent / "knowledge" / "tickers.txt"
 
 
 # --------------------------------------------------------------------------- #

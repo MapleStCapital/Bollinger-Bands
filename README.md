@@ -7,12 +7,12 @@ Do its own analysis then - reconcile to what has been done before
 ## Screener
 
 ```bash
-pip install -r requirements.txt
-python screener.py                 # tickers from tickers.txt
-python screener.py SPY QQQ NVDA    # ad-hoc tickers
-python screener.py --recent 5      # also show rejects from the last 5 bars
-python screener.py --horizon 10    # score on a 10-day horizon (1/3/5/10)
-python screener.py --demo          # offline synthetic data, pipeline test only
+pip install -r knowledge/requirements.txt
+python scripts/screener.py                 # tickers from knowledge/tickers.txt
+python scripts/screener.py SPY QQQ NVDA    # ad-hoc tickers
+python scripts/screener.py --recent 5      # also show rejects from the last 5 bars
+python scripts/screener.py --horizon 10    # score on a 10-day horizon (1/3/5/10)
+python scripts/screener.py --demo          # offline synthetic data, pipeline test only
 ```
 
 **Setup** (last completed daily bar, BB 20/2):
