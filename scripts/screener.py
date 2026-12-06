@@ -20,10 +20,16 @@ Not investment advice - this is a research filter, not a trade recommendation.
 from __future__ import annotations
 
 import argparse
+import importlib.util
+import subprocess
 import sys
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
+
+# Install numpy automatically if it is missing.
+if importlib.util.find_spec("numpy") is None:
+    subprocess.check_call([sys.executable, "-m", "pip", "install", "numpy"])
 
 import numpy as np
 import pandas as pd
