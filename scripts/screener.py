@@ -27,9 +27,10 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-# Install numpy automatically if it is missing.
-if importlib.util.find_spec("numpy") is None:
-    subprocess.check_call([sys.executable, "-m", "pip", "install", "numpy"])
+# Install numpy and pandas automatically if they are missing.
+for _pkg in ("numpy", "pandas"):
+    if importlib.util.find_spec(_pkg) is None:
+        subprocess.check_call([sys.executable, "-m", "pip", "install", _pkg])
 
 import numpy as np
 import pandas as pd
