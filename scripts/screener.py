@@ -27,8 +27,8 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-# Install numpy and pandas automatically if they are missing.
-for _pkg in ("numpy", "pandas"):
+# Install numpy, pandas and yfinance automatically if they are missing.
+for _pkg in ("numpy", "pandas", "yfinance"):
     if importlib.util.find_spec(_pkg) is None:
         subprocess.check_call([sys.executable, "-m", "pip", "install", _pkg])
 
