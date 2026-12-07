@@ -36,6 +36,7 @@ import numpy as np
 import pandas as pd
 
 HORIZONS = (1, 3, 5, 10)  # trading days forward
+OUTPUT_DIR = Path(__file__).resolve().parent.parent / "output"
 DEFAULT_TICKERS_FILE = Path(__file__).resolve().parent.parent / "knowledge" / "tickers.txt"
 
 
@@ -391,17 +392,97 @@ def print_candidate(cd: Candidate) -> None:
         print("  note: " + "; ".join(verdict))
 
 
-def print_summary(cands: list[Candidate]) -> None:
-    print("\n" + "=" * 78)
-    print(f"{'TICKER':<8}{'DATE':<12}{'SIDE':<7}{'SCORE':>6}  {'LABEL':<10}{'n(rej)':>7}{'hold%':>7}{'rev%':>6}{'ATRover':>8}")
-    print("-" * 78)
+def strategy_of(cd: Candidate) -> str:
+    return "CALL credit spread" if cd.side == "UPPER" else "PUT credit spread"
+
+
+def summary_rows(cands: list[Candidate]) -> list[dict]:
+    """One row per candidate, ranked by score. Shared by the terminal table and the summary CSV."""
+    rows = []
     for cd in sorted(cands, key=lambda x: -x.score):
         r = cd.reject[cd.primary_h]
-        print(
-            f"{cd.ticker:<8}{str(cd.date.date()):<12}{cd.side:<7}{cd.score:>6.0f}  {cd.label:<10}"
-            f"{r.n:>7}{pct(r.hold):>7}{pct(r.reverted):>6}{cd.over_atr:>8.2f}"
+        rows.append(
+            {
+                "ticker": cd.ticker,
+                "date": cd.date.date().isoformat(),
+                "side": cd.side,
+                "strategy": strategy_of(cd),
+                "short_strike": round(float(cd.extreme), 2),  # call: at/above this; put: at/below this
+                "close": round(float(cd.close), 2),
+                "score": round(cd.score),
+                "label": cd.label,
+                "n_reject": r.n,
+                "hold_pct": None if np.isnan(r.hold) else round(r.hold * 100),
+                "reverted_pct": None if np.isnan(r.reverted) else round(r.reverted * 100),
+                "atr_over": round(float(cd.over_atr), 2),
+            }
         )
-    print("=" * 78)
+    return rows
+
+
+def print_summary(cands: list[Candidate]) -> None:
+    rows = summary_rows(cands)
+    w = 100
+    print("\n" + "=" * w)
+    print(
+        f"{'TICKER':<8}{'DATE':<12}{'SIDE':<7}{'STRATEGY':<20}{'SHORT STRIKE':>13}{'SCORE':>6}  {'LABEL':<10}"
+        f"{'n':>4}{'hold%':>7}{'rev%':>6}{'ATRover':>8}"
+    )
+    print("-" * w)
+    for r in rows:
+        strike = f"{'>=' if r['side'] == 'UPPER' else '<='} {r['short_strike']:.2f}"
+        hold = "-" if r["hold_pct"] is None else f"{r['hold_pct']}%"
+        rev = "-" if r["reverted_pct"] is None else f"{r['reverted_pct']}%"
+        print(
+            f"{r['ticker']:<8}{r['date']:<12}{r['side']:<7}{r['strategy']:<20}{strike:>13}{r['score']:>6}  {r['label']:<10}"
+            f"{r['n_reject']:>4}{hold:>7}{rev:>6}{r['atr_over']:>8.2f}"
+        )
+    print("=" * w)
+
+
+def full_rows(cands: list[Candidate]) -> list[dict]:
+    """Everything we computed for each candidate: setup details + every stat for every horizon/group."""
+    rows = []
+    for cd in sorted(cands, key=lambda x: -x.score):
+        row = {
+            "ticker": cd.ticker,
+            "date": cd.date.date().isoformat(),
+            "side": cd.side,
+            "strategy": strategy_of(cd),
+            "short_strike": float(cd.extreme),
+            "close": float(cd.close),
+            "band_level": float(cd.level),
+            "pierce_atr": float(cd.over_atr),
+            "pct_b": float(cd.pctb),
+            "above_200d_sma": cd.uptrend,
+            "band_width_pctile": float(cd.bw_pct),
+            "score": float(cd.score),
+            "label": cd.label,
+            "score_horizon": cd.primary_h,
+        }
+        for group, stats in (("reject", cd.reject), ("regime", cd.regime), ("close_out", cd.close_out), ("baseline", cd.base)):
+            for h in HORIZONS:
+                st = stats[h]
+                p = f"{group}_{h}d_"
+                row[p + "n"] = st.n
+                row[p + "reverted"] = st.reverted
+                row[p + "hold"] = st.hold
+                row[p + "touch_mid"] = st.touch_mid
+                row[p + "mean_rev_ret"] = st.mean_rev_ret
+                row[p + "t_stat"] = st.t_stat
+        rows.append(row)
+    return rows
+
+
+def save_csvs(cands: list[Candidate], as_of: pd.Timestamp) -> list[Path]:
+    OUTPUT_DIR.mkdir(exist_ok=True)
+    tag = as_of.date().isoformat()
+    paths = []
+    for name, rows in (("summary", summary_rows(cands)), ("all_data", full_rows(cands))):
+        p = OUTPUT_DIR / f"{name}_{tag}.csv"
+        pd.DataFrame(rows).to_csv(p, index=False)
+        paths.append(p)
+    return paths
 
 
 # --------------------------------------------------------------------------- #
@@ -475,6 +556,8 @@ def main() -> None:
         for cd in sorted(all_c, key=lambda x: -x.score):
             print_candidate(cd)
         print_summary(all_c)
+        for p in save_csvs(all_c, last):
+            print(f"Saved {p}")
     if outside:
         print("\nClosed OUTSIDE the band on the latest bar (not a reject; breakout/continuation risk): " + ", ".join(outside))
     print("\nScore: 50 = no edge vs this ticker's own baseline; edge measured on 'strike held' + 'price reverted'.")
